@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<!-- NAV -->
+<nav th:fragment="nav" class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="/view">ShoutOutHub</a>
+    <div class="navbar-nav me-auto">
+      <a class="nav-link" href="/view/campaigns">Campaigns</a>
+      <a class="nav-link" href="/view/influencers">Influencers</a>
+      <a class="nav-link" href="/view/dashboard">Dashboard</a>
+    </div>
+    <div class="navbar-nav ms-auto" id="auth-nav">
+      <span class="nav-link text-warning" id="nav-user" style="display:none"></span>
+      <a class="nav-link" href="#" id="nav-logout" style="display:none" onclick="logout()">Logout</a>
+    </div>
+  </div>
+</nav>
+
+<!-- COMMON JS -->
+<script th:fragment="common-js">
+const API = '';
+
+function getToken() { return localStorage.getItem('accessToken'); }
+function getUser() { const u = localStorage.getItem('user'); return u ? JSON.parse(u) : null; }
+
+function authHeaders() {
+  const t = getToken();
+  const h = { 'Content-Type': 'application/json' };
+  if (t) h['Authorization'] = 'Bearer ' + t;
+  return h;
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(API + path, { headers: authHeaders(), ...options });
+  return res.json();
+}
+
+async function apiPost(path, body) {
+  return api(path, { method: 'POST', body: JSON.stringify(body) });
+}
+
+async function apiPut(path, body) {
+  return api(path, { method: 'PUT', body: JSON.stringify(body) });
+}
+
+async function apiPatch(path) {
+  return api(path, { method: 'PATCH' });
+}
+
+function logout() {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('user');
+  location.href = '/view';
+}
+
+function updateNav() {
+  const user = getUser();
+  if (user) {
+    document.getElementById('nav-user').textContent = user.nickname + ' (' + user.role + ')';
+    document.getElementById('nav-user').style.display = '';
+    document.getElementById('nav-logout').style.display = '';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', updateNav);
+</script>
+
+</html>

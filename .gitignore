@@ -1,0 +1,21 @@
+### IntelliJ / Cursor
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+bin/
+.vscode/
+
+### Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+### OS
+.DS_Store
+Thumbs.db
+
+### Env
+*.env
+application-secret.yml

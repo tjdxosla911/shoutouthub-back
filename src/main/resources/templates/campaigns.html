@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Campaigns - ShoutOutHub</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<nav th:replace="~{fragments/layout :: nav}"></nav>
+
+<div class="container">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h3>Campaigns</h3>
+    <button class="btn btn-primary" onclick="showCreateForm()" id="btn-create" style="display:none">+ New Campaign</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label">Status</label>
+          <select id="f-status" class="form-select" onchange="loadCampaigns()">
+            <option value="">All</option>
+            <option value="RECRUITING">RECRUITING</option>
+            <option value="CLOSED">CLOSED</option>
+            <option value="COMPLETED">COMPLETED</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Category</label>
+          <select id="f-category" class="form-select" onchange="loadCampaigns()"></select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Keyword</label>
+          <input id="f-keyword" class="form-control" placeholder="Search..." onkeyup="if(event.key==='Enter')loadCampaigns()">
+        </div>
+        <div class="col-md-2">
+          <button class="btn btn-outline-secondary w-100" onclick="loadCampaigns()">Search</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Campaign List -->
+  <div id="campaign-list"></div>
+
+  <!-- Create Campaign Modal -->
+  <div class="modal fade" id="createModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">New Campaign</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Title *</label>
+            <input id="c-title" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea id="c-desc" class="form-control" rows="3"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Product Info</label>
+            <input id="c-product" class="form-control">
+          </div>
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              <label class="form-label">Recruit Count</label>
+              <input id="c-count" type="number" class="form-control" value="5">
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="form-label">Start Date</label>
+              <input id="c-start" type="date" class="form-control">
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="form-label">End Date</label>
+              <input id="c-end" type="date" class="form-control">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Categories</label>
+            <div id="c-categories" class="d-flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" onclick="createCampaign()">Create</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:replace="~{fragments/layout :: common-js}"></script>
+<script>
+let categories = [];
+
+async function init() {
+  const user = getUser();
+  if (user && user.role === 'BRAND') {
+    document.getElementById('btn-create').style.display = '';
+  }
+  const res = await api('/api/categories');
+  if (res.success) {
+    categories = res.data;
+    const sel = document.getElementById('f-category');
+    sel.innerHTML = '<option value="">All</option>';
+    categories.forEach(c => {
+      sel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+    });
+  }
+  loadCampaigns();
+}
+
+async function loadCampaigns() {
+  const status = document.getElementById('f-status').value;
+  const cat = document.getElementById('f-category').value;
+  const kw = document.getElementById('f-keyword').value;
+  let q = '/api/campaigns?size=50';
+  if (status) q += '&status=' + status;
+  if (cat) q += '&categoryId=' + cat;
+  if (kw) q += '&keyword=' + kw;
+
+  const res = await api(q);
+  const box = document.getElementById('campaign-list');
+  if (!res.success || res.data.content.length === 0) {
+    box.innerHTML = '<div class="text-center text-muted py-5">No campaigns found.</div>';
+    return;
+  }
+  box.innerHTML = res.data.content.map(c => `
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="d-flex justify-content-between">
+          <h5><a href="/view/campaigns/${c.id}" class="text-decoration-none">${c.title}</a></h5>
+          <span class="badge ${c.status==='RECRUITING'?'bg-success':c.status==='CLOSED'?'bg-secondary':'bg-info'}">${c.status}</span>
+        </div>
+        <p class="text-muted mb-2">${c.description || ''}</p>
+        <div class="d-flex gap-2 flex-wrap">
+          ${(c.categories||[]).map(cat => `<span class="badge bg-light text-dark border">${cat.name}</span>`).join('')}
+          <span class="text-muted ms-auto">Recruit: ${c.recruitCount || '-'} | ${c.recruitStartDate || ''} ~ ${c.recruitEndDate || ''}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showCreateForm() {
+  const catBox = document.getElementById('c-categories');
+  catBox.innerHTML = categories.map(c =>
+    `<label class="form-check-label border rounded px-2 py-1">
+       <input type="checkbox" class="form-check-input cat-check" value="${c.id}"> ${c.name}
+     </label>`
+  ).join('');
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('c-start').value = today;
+  new bootstrap.Modal(document.getElementById('createModal')).show();
+}
+
+async function createCampaign() {
+  const catIds = [...document.querySelectorAll('.cat-check:checked')].map(el => Number(el.value));
+  const body = {
+    title: document.getElementById('c-title').value,
+    description: document.getElementById('c-desc').value,
+    productInfo: document.getElementById('c-product').value,
+    recruitCount: Number(document.getElementById('c-count').value),
+    recruitStartDate: document.getElementById('c-start').value,
+    recruitEndDate: document.getElementById('c-end').value,
+    categoryIds: catIds
+  };
+  const res = await apiPost('/api/campaigns', body);
+  if (res.success) {
+    bootstrap.Modal.getInstance(document.getElementById('createModal')).hide();
+    loadCampaigns();
+  } else {
+    alert(res.message);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
